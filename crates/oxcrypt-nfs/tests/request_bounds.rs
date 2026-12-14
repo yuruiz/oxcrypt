@@ -1,3 +1,5 @@
+#![cfg(unix)]
+
 use nfsserve::{nfs::filename3, vfs::NFSFileSystem, xdr::XDR};
 use oxcrypt_core::{
     crypto::keys::MasterKey,

@@ -1,3 +1,5 @@
+#![cfg(unix)]
+
 use nfsserve::{
     nfs::{filename3, nfs_fh3, sattr3},
     tcp::{NFSTcp, NFSTcpListener},

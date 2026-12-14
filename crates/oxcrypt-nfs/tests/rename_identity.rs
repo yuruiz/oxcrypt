@@ -1,3 +1,5 @@
+#![cfg(unix)]
+
 use nfsserve::{nfs::filename3, vfs::NFSFileSystem};
 use oxcrypt_core::vault::{DirId, VaultCreator, VaultOperationsAsync};
 use oxcrypt_nfs::CryptomatorNFS;
