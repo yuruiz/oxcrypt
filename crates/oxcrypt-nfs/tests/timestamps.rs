@@ -1,3 +1,5 @@
+#![cfg(unix)]
+
 use nfsserve::{
     nfs::{filename3, nfstime3, sattr3, set_atime, set_mtime, set_size3},
     vfs::NFSFileSystem,

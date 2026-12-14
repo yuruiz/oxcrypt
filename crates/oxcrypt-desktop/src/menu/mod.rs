@@ -3,12 +3,15 @@
 //! Provides a native menu bar with standard macOS menus (File, Edit, Vault, Window, Help).
 //! Uses Dioxus's built-in menu support via `window().set_menu()`.
 
-use crossbeam_channel::{Receiver, Sender, unbounded};
+use crossbeam_channel::{Receiver, unbounded};
 use dioxus::desktop::muda::{
     AboutMetadata, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu,
     accelerator::{Accelerator, Code, Modifiers},
 };
 use std::sync::OnceLock;
+
+use crate::shutdown::Shutdown;
+use crate::tray::TrayEvent;
 
 /// Menu item IDs for identification
 pub mod ids {
@@ -99,25 +102,30 @@ impl MenuBarEvent {
 
 /// Global event receiver (initialized once)
 static MENU_RECEIVER: OnceLock<Receiver<MenuBarEvent>> = OnceLock::new();
-static MENU_SENDER: OnceLock<Sender<MenuBarEvent>> = OnceLock::new();
 
 /// Get the menu event receiver
 pub fn menu_receiver() -> Option<&'static Receiver<MenuBarEvent>> {
     MENU_RECEIVER.get()
 }
 
-/// Initialize the menu event channel (call once at startup)
-pub fn init_menu_events() {
+/// Install the one-time handler shared by the menu bar and tray menu.
+pub(crate) fn init_menu_events(shutdown: Shutdown) -> Receiver<TrayEvent> {
     let (sender, receiver) = unbounded();
-    let _ = MENU_SENDER.set(sender.clone());
     let _ = MENU_RECEIVER.set(receiver);
+    let (tray_sender, tray_receiver) = unbounded();
 
-    // Set up the global menu event handler
     MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
-        if let Some(menu_event) = MenuBarEvent::from_id(event.id().0.as_str()) {
+        let id = event.id().0.as_str();
+        if id == crate::tray::menu::ids::QUIT {
+            // The hidden webview may be idle, so dispatch Quit directly.
+            shutdown.request();
+        } else if let Some(tray_event) = TrayEvent::from_id(id) {
+            let _ = tray_sender.send(tray_event);
+        } else if let Some(menu_event) = MenuBarEvent::from_id(id) {
             let _ = sender.send(menu_event);
         }
     }));
+    tray_receiver
 }
 
 /// Build the complete menu bar structure

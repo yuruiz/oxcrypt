@@ -96,7 +96,7 @@ impl BoundedFsPool {
         F: FnOnce() -> io::Result<T> + Send + 'static,
     {
         self.blocked
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |count| {
                 (count < self.max_leaked).then(|| count + 1)
             })
             .map_err(|count| {

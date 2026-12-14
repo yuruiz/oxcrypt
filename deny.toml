@@ -128,8 +128,8 @@ deny = [
     { crate = "openssl", reason = "Prefer ring/aws-lc-rs for this project", wrappers = ["native-tls"] },
 
     # Old rand versions with known issues
-    { crate = "rand@<0.7", reason = "Old version with known issues" },
-    { crate = "rand_core@<0.5", reason = "Old version with known issues" },
+    { crate = "rand:<0.7", reason = "Old version with known issues" },
+    { crate = "rand_core:<0.5", reason = "Old version with known issues" },
 ]
 
 # Skip duplicate version warnings for these (expected due to dependency tree)

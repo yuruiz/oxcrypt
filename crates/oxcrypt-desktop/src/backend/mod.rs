@@ -503,23 +503,11 @@ pub fn mount_manager() -> Arc<MountManager> {
         .clone()
 }
 
-/// Unmount all vaults and exit the application
-///
-/// This is the standard shutdown routine used by signal handlers and quit actions.
-/// Ensures all mounted vaults are cleanly unmounted before terminating.
-///
-/// The short delay before exit allows the non-blocking tracing logger to flush
-/// any pending log events to the file.
-pub fn cleanup_and_exit() -> ! {
+/// Unmount all vaults before the desktop event loop exits.
+pub fn cleanup_mounts() {
     tracing::info!("App exiting, unmounting all vaults...");
     mount_manager().unmount_all();
     tracing::info!("Cleanup complete, exiting");
-
-    // Give the non-blocking log writer time to flush pending events
-    // before process::exit() terminates without running destructors
-    std::thread::sleep(Duration::from_millis(100));
-
-    std::process::exit(0)
 }
 
 /// Generate a platform-appropriate mount point path for a vault

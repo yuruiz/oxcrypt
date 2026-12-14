@@ -59,7 +59,11 @@ async fn competing_moves_cannot_create_a_cycle() {
     })
     .await
     .unwrap();
-    assert_ne!(left.is_ok(), right.is_ok());
+    assert_ne!(
+        left.is_ok(),
+        right.is_ok(),
+        "a into b: {left:?}, b into a: {right:?}"
+    );
     let reachable = ops.list_directories(&root).await.unwrap();
     assert_eq!(reachable.len(), 1);
     assert_eq!(

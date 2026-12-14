@@ -2,10 +2,13 @@
 
 use dioxus::prelude::*;
 
-use crate::backend::{cleanup_and_exit, mount_manager};
+use crate::backend::mount_manager;
 use crate::components::{EmptyState, Sidebar, VaultDetail};
 use crate::dialogs::{AddVaultDialog, ConfigWarningDialog, CreateVaultDialog};
 use crate::menu::MenuBarEvent;
+use crate::shutdown::Shutdown;
+#[cfg(not(target_os = "linux"))]
+use crate::shutdown::use_close_on_shutdown;
 use crate::state::{AppState, VaultConfig, VaultState, use_app_state};
 use crate::tray::menu::VaultAction;
 use crate::tray::{TrayEvent, update_tray_menu};
@@ -17,6 +20,9 @@ const TAILWIND_CSS: Asset = asset!("/assets/tailwind.css");
 /// Root application component
 #[component]
 pub fn App() -> Element {
+    #[cfg(not(target_os = "linux"))]
+    use_close_on_shutdown();
+
     // Initialize application state
     let _app_state = use_context_provider(|| Signal::new(AppState::load()));
     let mut app_state = use_app_state();
@@ -122,7 +128,7 @@ fn open_settings_window() {
                 .with_resizable(true),
         )
         .with_menu(menu);
-    window.new_window(dom, cfg);
+    window.new_window(dom, consume_context::<Shutdown>().configure_window(cfg));
 }
 
 /// Open the statistics window for a vault in a separate window
@@ -148,7 +154,7 @@ pub fn open_stats_window(vault_id: String, vault_name: &str) {
         )
         .with_custom_head(custom_head)
         .with_menu(menu);
-    window.new_window(dom, cfg);
+    window.new_window(dom, consume_context::<Shutdown>().configure_window(cfg));
 }
 
 /// Wrapper component for config warning dialog
@@ -232,9 +238,6 @@ fn handle_tray_event(
         }
         TrayEvent::Vault(action) => {
             handle_vault_action(action, app_state, on_select_vault);
-        }
-        TrayEvent::Quit => {
-            cleanup_and_exit();
         }
     }
 }

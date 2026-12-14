@@ -26,6 +26,7 @@ pub use stats::{BenchmarkStats, LatencyStats, Throughput, compute_stats};
 
 use crate::bench::BenchmarkResult;
 use crate::config::BenchmarkConfig;
+use jiff::{Timestamp, tz::Offset};
 use serde::Serialize;
 use std::path::Path;
 
@@ -167,7 +168,9 @@ pub fn export_json(
 
     let report = BenchmarkReport {
         metadata: ReportMetadata {
-            timestamp: chrono::Utc::now().to_rfc3339(),
+            timestamp: Timestamp::now()
+                .display_with_offset(Offset::UTC)
+                .to_string(),
             platform: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
             oxbench_version: env!("CARGO_PKG_VERSION").to_string(),
             suite: config.suite.to_string(),
@@ -193,4 +196,27 @@ pub fn export_json(
     std::fs::write(path, json)?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::config::BenchmarkConfig;
+    use crate::results::export_json;
+    use jiff::Timestamp;
+
+    #[test]
+    fn json_report_timestamp_uses_rfc3339_with_utc_offset() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("report.json");
+        let config = BenchmarkConfig::new(dir.path().to_path_buf(), String::new());
+        let before = Timestamp::now();
+        export_json(&[], &config, &path).unwrap();
+        let after = Timestamp::now();
+
+        let report: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let timestamp = report["metadata"]["timestamp"].as_str().unwrap();
+        assert!(timestamp.ends_with("+00:00"));
+        assert!((before..=after).contains(&timestamp.parse::<Timestamp>().unwrap()));
+    }
 }

@@ -78,6 +78,13 @@ impl std::fmt::Debug for VaultFileEditor {
 }
 
 impl VaultFileEditor {
+    fn backing_file_options() -> OpenOptions {
+        let mut options = OpenOptions::new();
+        // Windows requires write access for both set_times and sync_all.
+        options.read(true).write(cfg!(windows));
+        options
+    }
+
     /// Open an existing encrypted file without reading its content chunks.
     pub fn open(
         path: &Path,
@@ -85,8 +92,13 @@ impl VaultFileEditor {
         cipher: CipherCombo,
         staging_root: &Path,
     ) -> io::Result<Self> {
-        let reader =
-            VaultFileReaderSync::open_with_cipher(path, key, cipher).map_err(io::Error::other)?;
+        let reader = VaultFileReaderSync::open_with_options(
+            path,
+            key,
+            cipher,
+            &Self::backing_file_options(),
+        )
+        .map_err(io::Error::other)?;
         let size = reader.plaintext_size();
         let expected = Some(Identity::of(&reader.file.metadata()?)?);
         Ok(Self {
@@ -404,7 +416,7 @@ impl VaultFileEditor {
     /// Adopt the backing inode produced by our own successful namespace move.
     /// The authenticated header and original ciphertext length must be unchanged.
     pub fn follow_rename(&mut self, destination: &Path) -> io::Result<()> {
-        let mut file = File::open(destination)?;
+        let mut file = Self::backing_file_options().open(destination)?;
         let identity = Identity::of(&file.metadata()?)?;
         if self
             .expected

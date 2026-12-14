@@ -10,6 +10,15 @@ pub(crate) enum AtomicWriteMode {
     Replace,
 }
 
+/// Write staged data and flush it through the same writable handle.
+#[cfg(feature = "async")]
+pub(crate) fn write_synced(path: &Path, data: &[u8]) -> io::Result<()> {
+    use std::io::Write;
+    let mut file = std::fs::File::create(path)?;
+    file.write_all(data)?;
+    file.sync_all()
+}
+
 /// Publish a fully synced metadata file using an exclusively created temporary
 /// file. Initialization uses no-clobber publication; updates replace atomically.
 pub(crate) fn write_atomic(

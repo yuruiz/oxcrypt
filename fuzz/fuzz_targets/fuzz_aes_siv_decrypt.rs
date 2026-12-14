@@ -12,7 +12,7 @@
 use libfuzzer_sys::fuzz_target;
 use arbitrary::Arbitrary;
 use oxcrypt_core::crypto::keys::MasterKey;
-use oxcrypt_core::fs::name::{decrypt_filename, encrypt_filename, hash_dir_id};
+use oxcrypt_core::fs::name::{decrypt_filename, encrypt_filename, hash_dir_id, normalize_filename};
 
 /// Fixed master key for fuzzing
 fn create_fixed_master_key() -> MasterKey {
@@ -76,13 +76,13 @@ fuzz_target!(|input: FuzzInput| {
         }
 
         FuzzMode::EncryptRoundtrip => {
-            // Encrypt and decrypt should roundtrip
             if let Ok(encrypted) = encrypt_filename(&input.data, &input.parent_dir_id, &master_key) {
                 let decrypted = decrypt_filename(&encrypted, &input.parent_dir_id, &master_key)
                     .expect("Decryption of freshly encrypted filename must succeed");
                 assert_eq!(
-                    input.data, decrypted,
-                    "Roundtrip must preserve original filename"
+                    normalize_filename(&input.data),
+                    decrypted,
+                    "Roundtrip must preserve the NFC-normalized filename"
                 );
             }
         }

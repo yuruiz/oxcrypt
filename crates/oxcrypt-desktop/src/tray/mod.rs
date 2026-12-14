@@ -9,8 +9,6 @@ pub mod menu;
 
 use std::cell::RefCell;
 
-use crossbeam_channel::Receiver;
-use muda::MenuEvent;
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 use crate::state::ManagedVault;
@@ -66,53 +64,22 @@ pub enum TrayError {
     Menu(#[from] muda::Error),
 }
 
-/// Manages the system tray icon and menu
-pub struct TrayManager {
-    event_receiver: Receiver<TrayEvent>,
-}
+/// Create the system tray icon on the main thread before starting the event loop.
+pub fn init() -> Result<(), TrayError> {
+    let icon = create_default_icon()?;
+    let menu = menu::build_menu(&[], true);
+    let tray_icon = TrayIconBuilder::new()
+        .with_icon(icon)
+        .with_tooltip("Oxcrypt")
+        .with_menu(Box::new(menu))
+        .with_menu_on_left_click(true)
+        .build()?;
 
-impl TrayManager {
-    /// Create a new tray manager
-    ///
-    /// Must be called from the main thread before starting the event loop.
-    pub fn new() -> Result<Self, TrayError> {
-        // Create a simple icon (16x16 blue square)
-        let icon = create_default_icon()?;
+    TRAY_ICON.with(|tray_cell| {
+        *tray_cell.borrow_mut() = Some(tray_icon);
+    });
 
-        // Create channel for tray events
-        let (event_sender, event_receiver) = crossbeam_channel::unbounded();
-
-        // Set up menu event handler
-        let sender = event_sender.clone();
-        MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
-            if let Some(tray_event) = TrayEvent::from_menu_event(&event) {
-                let _ = sender.send(tray_event);
-            }
-        }));
-
-        // Build initial menu (empty vaults, window visible)
-        let menu = menu::build_menu(&[], true);
-
-        // Create the tray icon
-        let tray_icon = TrayIconBuilder::new()
-            .with_icon(icon)
-            .with_tooltip("Oxcrypt")
-            .with_menu(Box::new(menu))
-            .with_menu_on_left_click(true) // Show menu on click, not open window
-            .build()?;
-
-        // Store in thread-local for dynamic updates
-        TRAY_ICON.with(|tray_cell| {
-            *tray_cell.borrow_mut() = Some(tray_icon);
-        });
-
-        Ok(Self { event_receiver })
-    }
-
-    /// Get the event receiver for polling tray events
-    pub fn event_receiver(&self) -> &Receiver<TrayEvent> {
-        &self.event_receiver
-    }
+    Ok(())
 }
 
 /// Create a default tray icon
