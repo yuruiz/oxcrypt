@@ -116,7 +116,12 @@ pub(crate) fn replace(
         && shortened_name.is_none()
         && (!target.try_exists()? || target.is_file())
     {
-        fs::File::open(source)?.sync_all()?;
+        // Windows requires write access to flush an existing file.
+        fs::OpenOptions::new()
+            .read(true)
+            .write(cfg!(windows))
+            .open(source)?
+            .sync_all()?;
         fs::rename(source, target)?;
         crate::fs::durability::sync_directory_chain(parent, root)?;
         crate::fs::durability::sync_directory_chain(source_parent, root)?;
@@ -139,18 +144,14 @@ pub(crate) fn replace(
     // An interrupted rename may retain both names. Independent COW/ciphertext
     // copies prevent a later in-place writer from changing both aliases.
     let source_payload = payload(source, kind);
-    #[cfg(feature = "async")]
-    crate::fs::streaming::editor::clone_ciphertext(
+    let (staged, _) = crate::fs::streaming::editor::clone_ciphertext(
         &mut fs::File::open(&source_payload)?,
         &content,
     )?;
-    #[cfg(not(feature = "async"))]
-    fs::copy(&source_payload, &content)?;
-    fs::File::open(&content)?.sync_all()?;
+    staged.sync_all()?;
+    drop(staged);
     if let Some(name) = shortened_name {
-        let name_path = entry.join("name.c9s");
-        fs::write(&name_path, name)?;
-        fs::File::open(name_path)?.sync_all()?;
+        crate::fs::durability::write_synced(&entry.join("name.c9s"), name.as_bytes())?;
     }
     if entry.is_dir() {
         crate::fs::durability::sync_directory_chain(&entry, root)?;

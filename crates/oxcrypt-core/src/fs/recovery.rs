@@ -55,9 +55,7 @@ pub fn save_editor(
     let encrypted = CipherCombo::SivGcm
         .encrypt_file(&bytes, key)
         .map_err(io::Error::other)?;
-    let path = directory.path().join("metadata.c9r");
-    std::fs::write(&path, encrypted)?;
-    std::fs::File::open(path)?.sync_all()?;
+    crate::fs::durability::write_synced(&directory.path().join("metadata.c9r"), &encrypted)?;
     editor.copy_ciphertext(&directory.path().join("data.c9r"))?;
     crate::fs::durability::sync_directory_chain(directory.path(), root)?;
     Ok(directory.keep())
@@ -122,9 +120,7 @@ pub async fn save(
     let encrypted = CipherCombo::SivGcm
         .encrypt_file(&encoded, master_key)
         .map_err(io::Error::other)?;
-    let metadata_path = directory.path().join("metadata.c9r");
-    std::fs::write(&metadata_path, encrypted)?;
-    std::fs::File::open(metadata_path)?.sync_all()?;
+    crate::fs::durability::write_synced(&directory.path().join("metadata.c9r"), &encrypted)?;
     let mut writer = crate::fs::streaming::VaultFileWriter::create(
         directory.path().join("data.c9r"),
         master_key,

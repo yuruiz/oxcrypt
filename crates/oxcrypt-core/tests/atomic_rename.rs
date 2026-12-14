@@ -1,4 +1,4 @@
-#![cfg(all(unix, feature = "async"))]
+#![cfg(feature = "async")]
 use oxcrypt_core::vault::{DirId, VaultCreator, VaultOperationsAsync};
 
 fn vault() -> (tempfile::TempDir, VaultOperationsAsync) {
@@ -9,6 +9,31 @@ fn vault() -> (tempfile::TempDir, VaultOperationsAsync) {
     (temp, ops)
 }
 
+#[tokio::test]
+async fn rename_to_unused_name_supports_all_filename_representations() {
+    let (_temp, ops) = vault();
+    let root = DirId::root();
+    let long_source = "s".repeat(200);
+    let long_target = "t".repeat(200);
+    for source in ["source", long_source.as_str()] {
+        for target in ["target", long_target.as_str()] {
+            ops.write_file(&root, source, b"moved content")
+                .await
+                .unwrap();
+            ops.rename_entry_atomic(&root, source, &root, target)
+                .await
+                .unwrap();
+            assert_eq!(
+                ops.read_file(&root, target).await.unwrap().content,
+                b"moved content"
+            );
+            assert!(ops.find_file(&root, source).await.unwrap().is_none());
+            ops.delete_file(&root, target).await.unwrap();
+        }
+    }
+}
+
+#[cfg(unix)]
 #[tokio::test]
 async fn replacement_supports_all_filename_representations() {
     let (_temp, ops) = vault();
@@ -71,6 +96,7 @@ async fn missing_source_preserves_target() {
     );
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn directory_replacement_preserves_children_and_rejects_nonempty_target() {
     let (_temp, ops) = vault();
