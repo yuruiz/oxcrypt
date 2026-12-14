@@ -138,6 +138,13 @@ jobs:
       - name: Install macFUSE (macOS)
         if: runner.os == 'macOS'
         run: brew install --cask macfuse
+      - name: Install NASM for AWS-LC (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install nasm --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "$env:ProgramFiles\NASM" >> $env:GITHUB_PATH
       - name: Run unit tests (--profile unit)
         if: runner.os != 'Windows'
         # oxcrypt-desktop needs GUI system libraries (webkit2gtk, fontconfig)
@@ -350,6 +357,11 @@ jobs:
           shared-key: windows-build
       - name: Install cargo-nextest
         uses: taiki-e/install-action@nextest
+      - name: Install NASM for AWS-LC
+        run: |
+          choco install nasm --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "$env:ProgramFiles\NASM" >> $env:GITHUB_PATH
 
       - name: Run unit tests (--profile unit)
         # FUSE has no Windows support (fuser is unix-only), oxcrypt-bench
