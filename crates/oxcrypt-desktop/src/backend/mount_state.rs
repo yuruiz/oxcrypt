@@ -8,8 +8,8 @@
 //! State is persisted to `~/.config/oxcrypt/mounts.json` (same location as CLI).
 
 use anyhow::{Context, Result};
-use chrono::{DateTime, Utc};
 use fs2::FileExt;
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
@@ -31,7 +31,7 @@ pub struct MountEntry {
     /// Process ID of the mount process
     pub pid: u32,
     /// When the mount was started
-    pub started_at: DateTime<Utc>,
+    pub started_at: Timestamp,
     /// Whether this was a daemon mount (background)
     pub is_daemon: bool,
     /// Path to the IPC socket for this mount (if running as daemon)
@@ -68,7 +68,7 @@ impl MountEntry {
             display_location: None,
             backend: backend.into(),
             pid: std::process::id(),
-            started_at: Utc::now(),
+            started_at: Timestamp::now(),
             is_daemon: false, // GUI mounts are not daemons
             socket_path: None,
         }
@@ -475,7 +475,13 @@ mod tests {
             MountEntry::new_gui_mount("/vault".into(), "/logical-location".into(), "webdav");
         server.display_location = Some("http://127.0.0.1:12345".into());
         server.is_daemon = true;
-        manager.add_mount(server).unwrap();
+        let mut entry = serde_json::to_value(server).unwrap();
+        entry["started_at"] = serde_json::json!("2023-12-31T19:00:00.123456789-05:00");
+        std::fs::write(
+            &manager.state_path,
+            serde_json::json!({ "version": 1, "mounts": [entry] }).to_string(),
+        )
+        .unwrap();
         manager
             .add_mount(MountEntry::new_gui_mount(
                 "/other-vault".into(),
@@ -490,6 +496,10 @@ mod tests {
             Some("http://127.0.0.1:12345")
         );
         assert!(state.mounts[0].is_server_only());
+        assert_eq!(
+            serde_json::to_value(&state.mounts[0]).unwrap()["started_at"],
+            "2024-01-01T00:00:00.123456789Z"
+        );
         assert!(state.mounts[1].display_location.is_none());
     }
 

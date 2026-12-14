@@ -636,7 +636,7 @@ fn mock_entry_live(vault: &str, mountpoint: &str) -> serde_json::Value {
         "mountpoint": mountpoint,
         "backend": "fuse",
         "pid": std::process::id(),  // Current process - always alive
-        "started_at": chrono::Utc::now().to_rfc3339(),
+        "started_at": jiff::Timestamp::now().to_string(),
         "is_daemon": true
     })
 }
@@ -711,7 +711,9 @@ fn test_mounts_displays_entries_from_state_file() {
 #[file_serial]
 fn test_mounts_json_shows_stale_entries() {
     let _config_dir = ConfigDirGuard::new();
-    write_mock_state(&[mock_entry_stale("/home/user/my-vault", "/tmp/my-mount")]);
+    let mut entry = mock_entry_stale("/home/user/my-vault", "/tmp/my-mount");
+    entry["started_at"] = serde_json::json!("2024-01-01T05:30:00.123456789+05:30");
+    write_mock_state(&[entry]);
 
     oxcrypt_no_password()
         .arg("mounts")
@@ -721,7 +723,10 @@ fn test_mounts_json_shows_stale_entries() {
         .assert()
         .success()
         .stdout(predicate::str::contains("\"stale\""))
-        .stdout(predicate::str::contains("my-vault"));
+        .stdout(predicate::str::contains("my-vault"))
+        .stdout(predicate::str::contains(
+            "2024-01-01T00:00:00.123456789+00:00",
+        ));
 
     cleanup_state_file();
 }

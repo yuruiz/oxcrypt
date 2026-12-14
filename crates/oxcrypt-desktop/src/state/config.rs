@@ -294,7 +294,8 @@ impl AppConfig {
     /// Returns the path to the backup file.
     fn backup_corrupted_config(config_path: &Path, contents: &str) -> PathBuf {
         // Generate backup filename with timestamp
-        let timestamp = chrono::Local::now().format("%Y%m%d_%H%M%S");
+        let now = jiff::Zoned::now();
+        let timestamp = now.strftime("%Y%m%d_%H%M%S");
         let backup_name = format!("config.corrupted.{timestamp}.json");
         let backup_path = config_path.with_file_name(backup_name);
 

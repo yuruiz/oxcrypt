@@ -54,12 +54,12 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 thiserror.workspace = true
 ctrlc = "3.5.1"
 image = { version = "0.25.9", features = ["png", "tiff"] }
-plotters = { version = "0.3.7", features = ["svg_backend"] }
+plotters = { version = "0.3.7", features = ["area_series", "line_series", "svg_backend", "ttf"], default-features = false }
 fs2 = "0.4.3"
 anyhow.workspace = true
 parking_lot = "0.12.5"
 tracing-appender = "0.2.4"
-chrono = { version = "0.4.42", features = ["serde"] }
+jiff = { version = "0.2.35", features = ["serde"] }
 nix = { version = "0.30.1", features = ["signal"] }
 
 # High-performance allocator (optional, enabled by default)

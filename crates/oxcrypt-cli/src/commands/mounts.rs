@@ -1,9 +1,9 @@
 //! Mounts command - list currently active oxcrypt mounts.
 
 use anyhow::Result;
-use chrono::{DateTime, Utc};
 use clap::Args as ClapArgs;
 use comfy_table::{Cell, Color, Table};
+use jiff::{SignedDuration, Timestamp, tz::Offset};
 use tracing::instrument;
 
 use crate::state::{MountEntry, MountStateManager};
@@ -98,7 +98,7 @@ fn output_table(entries: &[MountEntry], title: &str) {
             _ => Color::White,
         });
 
-        let started = format_relative_time(entry.started_at);
+        let started = format_relative_time(Timestamp::now().duration_since(entry.started_at));
 
         table.add_row(vec![
             Cell::new(vault_display),
@@ -138,25 +138,47 @@ fn entry_to_json(entry: &MountEntry) -> serde_json::Value {
         "location": entry.location(),
         "backend": entry.backend,
         "pid": entry.pid,
-        "started_at": entry.started_at.to_rfc3339(),
+        "started_at": entry.started_at.display_with_offset(Offset::UTC).to_string(),
         "is_daemon": entry.is_daemon,
     })
 }
 
-fn format_relative_time(dt: DateTime<Utc>) -> String {
-    let now = Utc::now();
-    let duration = now.signed_duration_since(dt);
-
-    if duration.num_seconds() < 60 {
+fn format_relative_time(duration: SignedDuration) -> String {
+    if duration.as_secs() < 60 {
         "just now".to_string()
-    } else if duration.num_minutes() < 60 {
-        let mins = duration.num_minutes();
+    } else if duration.as_mins() < 60 {
+        let mins = duration.as_mins();
         format!("{} min{} ago", mins, if mins == 1 { "" } else { "s" })
-    } else if duration.num_hours() < 24 {
-        let hours = duration.num_hours();
+    } else if duration.as_hours() < 24 {
+        let hours = duration.as_hours();
         format!("{} hour{} ago", hours, if hours == 1 { "" } else { "s" })
     } else {
-        let days = duration.num_days();
+        let days = duration.as_hours() / 24;
         format!("{} day{} ago", days, if days == 1 { "" } else { "s" })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::commands::mounts::format_relative_time;
+    use jiff::SignedDuration;
+
+    #[test]
+    fn relative_time_keeps_elapsed_unit_boundaries() {
+        for (seconds, expected) in [
+            (-60, "just now"),
+            (59, "just now"),
+            (60, "1 min ago"),
+            (3_599, "59 mins ago"),
+            (3_600, "1 hour ago"),
+            (86_399, "23 hours ago"),
+            (86_400, "1 day ago"),
+            (172_800, "2 days ago"),
+        ] {
+            assert_eq!(
+                format_relative_time(SignedDuration::from_secs(seconds)),
+                expected
+            );
+        }
     }
 }

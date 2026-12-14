@@ -10,8 +10,8 @@
 //! read-modify-write operations.
 
 use anyhow::{Context, Result};
-use chrono::{DateTime, Utc};
 use fs2::FileExt;
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
@@ -33,7 +33,7 @@ pub struct MountEntry {
     /// Process ID of the mount process
     pub pid: u32,
     /// When the mount was started
-    pub started_at: DateTime<Utc>,
+    pub started_at: Timestamp,
     /// Whether this was a daemon mount (background)
     pub is_daemon: bool,
     /// Path to the IPC socket for this mount (if running as daemon)
@@ -69,7 +69,7 @@ impl MountEntry {
             display_location: None,
             backend: backend.into(),
             pid,
-            started_at: Utc::now(),
+            started_at: Timestamp::now(),
             is_daemon,
             socket_path,
         }
