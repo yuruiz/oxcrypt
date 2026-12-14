@@ -387,10 +387,9 @@ fn spawn_daemon_mount(args: &Args, mountpoint: &PathBuf, password: &str) -> Resu
             .list_mounts()?
             .into_iter()
             .find(|entry| entry.pid == pid && !existing_mount_ids.contains(&entry.id))
+            && daemon_running(pid)
         {
-            if daemon_running(pid) {
-                break entry;
-            }
+            break entry;
         }
         if !daemon_running(pid) {
             anyhow::bail!(

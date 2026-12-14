@@ -337,6 +337,19 @@ fn partition_entries(entries: Vec<MountEntry>) -> Result<(Vec<MountEntry>, Vec<M
 
 /// Bound subprocess waits with the shared worker limit used for ghost mounts.
 /// A stuck kernel operation must not block the CLI indefinitely.
+#[cfg(any(
+    windows,
+    all(
+        any(target_os = "macos", target_os = "linux"),
+        any(
+            feature = "fuse",
+            feature = "fskit",
+            feature = "webdav",
+            feature = "nfs",
+            feature = "fileprovider"
+        )
+    )
+))]
 pub fn command_output(mut command: std::process::Command) -> std::io::Result<std::process::Output> {
     command.stdin(std::process::Stdio::null());
     oxcrypt_mount::bounded_pool::BOUNDED_FS_POOL
@@ -384,8 +397,9 @@ pub fn is_process_alive(pid: u32) -> bool {
                 .stdin(std::process::Stdio::null())
                 .output()
         })
-        .map(|output| tasklist_reports_alive(pid, output.status.success(), &output.stdout))
-        .unwrap_or(true)
+        .map_or(true, |output| {
+            tasklist_reports_alive(pid, output.status.success(), &output.stdout)
+        })
 }
 
 #[cfg(any(windows, test))]
@@ -432,8 +446,10 @@ fn mount_comparison_path(path: &Path) -> PathBuf {
     {
         oxcrypt_mount::TimeoutFs::default()
             .canonicalize(path)
-            .map(|resolved| oxcrypt_mount::normalize_mount_path(&resolved))
-            .unwrap_or_else(|_| oxcrypt_mount::normalize_mount_path(path))
+            .map_or_else(
+                |_| oxcrypt_mount::normalize_mount_path(path),
+                |resolved| oxcrypt_mount::normalize_mount_path(&resolved),
+            )
     }
 }
 
