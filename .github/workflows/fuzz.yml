@@ -69,4 +69,4 @@ jobs:
         uses: dtolnay/rust-toolchain@nightly
 
       - name: Run Wycheproof tests
-        run: cargo test wycheproof --verbose -- --nocapture
+        run: cargo test --locked -p oxcrypt-core --test wycheproof_tests --verbose -- --nocapture
