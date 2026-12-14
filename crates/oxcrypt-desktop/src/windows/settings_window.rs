@@ -6,6 +6,8 @@
 use dioxus::prelude::*;
 
 use crate::backend::{BackendInfo, mount_manager};
+#[cfg(not(target_os = "linux"))]
+use crate::shutdown::use_close_on_shutdown;
 use crate::state::{AppConfig, BackendType, ThemePreference};
 
 /// Active tab in the settings window
@@ -22,6 +24,9 @@ pub enum SettingsTab {
 /// It's designed to run in a separate VirtualDom via `window.open_window()`.
 #[component]
 pub fn SettingsWindow() -> Element {
+    #[cfg(not(target_os = "linux"))]
+    use_close_on_shutdown();
+
     // Load config from disk (this is a standalone window)
     let config = use_signal(AppConfig::load);
     let mut active_tab = use_signal(|| SettingsTab::General);

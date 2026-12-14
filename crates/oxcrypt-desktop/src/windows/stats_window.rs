@@ -9,6 +9,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::backend::{ActivityStatus, SchedulerStatsSnapshot, VaultStats, mount_manager};
+#[cfg(not(target_os = "linux"))]
+use crate::shutdown::use_close_on_shutdown;
 use crate::state::ThemePreference;
 
 /// Number of samples to keep in history (120 samples * 500ms = 60 seconds)
@@ -546,6 +548,9 @@ fn format_rate_short(bytes_per_sec: f64) -> String {
 /// It's designed to run in a separate VirtualDom via `window.new_window()`.
 #[component]
 pub fn StatsWindow(vault_id: String, vault_name: String) -> Element {
+    #[cfg(not(target_os = "linux"))]
+    use_close_on_shutdown();
+
     // Load config from disk (this is a standalone window)
     let config = use_signal(crate::state::AppConfig::load);
 

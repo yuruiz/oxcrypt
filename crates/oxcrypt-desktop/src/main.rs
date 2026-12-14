@@ -15,6 +15,7 @@ mod icons;
 mod keychain;
 mod menu;
 mod platform;
+mod shutdown;
 mod state;
 mod tray;
 mod windows;
@@ -22,6 +23,7 @@ mod windows;
 pub use platform::{Platform, current_platform};
 
 use crossbeam_channel::Receiver;
+use dioxus::desktop::tao::event::Event;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 #[cfg(feature = "tokio-console")]
@@ -30,7 +32,8 @@ use tracing_subscriber::{EnvFilter, fmt, prelude::*};
 
 use menu::MenuBarEvent;
 use oxcrypt_mount::{CleanupAction, CleanupOptions, TrackedMountInfo, cleanup_stale_mounts};
-use tray::{TrayEvent, TrayManager};
+use shutdown::Shutdown;
+use tray::TrayEvent;
 
 /// Global tray event receiver for the app to poll
 static TRAY_RECEIVER: OnceLock<Receiver<TrayEvent>> = OnceLock::new();
@@ -46,6 +49,12 @@ pub fn menu_receiver() -> Option<&'static Receiver<MenuBarEvent>> {
 }
 
 fn main() {
+    let shutdown = Shutdown::default();
+    let signal_shutdown = shutdown.clone();
+    if let Err(error) = ctrlc::set_handler(move || signal_shutdown.request()) {
+        eprintln!("Failed to set signal handler: {error}");
+    }
+
     // muda and tray-icon create GTK objects before Dioxus starts its event loop.
     #[cfg(target_os = "linux")]
     if let Err(error) = gtk::init() {
@@ -118,13 +127,8 @@ fn main() {
     // Initialize FileProvider recovery service for automatic domain monitoring
     backend::init_recovery_service();
 
-    // Set up signal handler for graceful shutdown (Cmd+Q, Dock quit, etc.)
-    if let Err(e) = ctrlc::set_handler(|| backend::cleanup_and_exit()) {
-        tracing::warn!("Failed to set signal handler: {}", e);
-    }
-
-    // Initialize the menu event channel
-    menu::init_menu_events();
+    // Initialize the shared handler before constructing the menus.
+    let tray_receiver = menu::init_menu_events(shutdown.clone());
     tracing::info!("Menu event handler initialized");
 
     // Build the custom menu bar
@@ -132,18 +136,15 @@ fn main() {
     tracing::info!("Custom menu bar built");
 
     // Initialize the system tray
-    let _tray_manager = match TrayManager::new() {
-        Ok(manager) => {
+    match tray::init() {
+        Ok(()) => {
             tracing::info!("System tray initialized");
-            // Store the event receiver globally
-            let _ = TRAY_RECEIVER.set(manager.event_receiver().clone());
-            Some(manager)
+            let _ = TRAY_RECEIVER.set(tray_receiver);
         }
         Err(e) => {
             tracing::warn!("Failed to initialize system tray: {}", e);
-            None
         }
-    };
+    }
 
     // Load window icon from embedded PNG
     let icon = {
@@ -157,7 +158,7 @@ fn main() {
     };
 
     // Build desktop config
-    let mut config = dioxus::desktop::Config::new()
+    let config = dioxus::desktop::Config::new()
         .with_window(
             dioxus::desktop::WindowBuilder::new()
                 .with_title("Oxcrypt")
@@ -167,22 +168,25 @@ fn main() {
                 .with_resizable(true),
         )
         .with_menu(custom_menu)
-        .with_close_behaviour(dioxus::desktop::WindowCloseBehaviour::WindowHides);
+        .with_close_behaviour(dioxus::desktop::WindowCloseBehaviour::WindowHides)
+        .with_custom_event_handler(|event, _| {
+            // The desktop launcher exits the process after the event loop ends.
+            if matches!(event, Event::LoopDestroyed) {
+                backend::cleanup_mounts();
+            }
+        });
 
     // Register SF Symbol protocol on macOS
     #[cfg(target_os = "macos")]
-    {
-        config = config.with_custom_protocol("sfsymbol", icons::handle_sfsymbol_request);
+    let config = {
         tracing::info!("SF Symbol protocol registered");
-    }
+        config.with_custom_protocol("sfsymbol", icons::handle_sfsymbol_request)
+    };
 
     // Launch the Dioxus desktop application
     dioxus::LaunchBuilder::new()
-        .with_cfg(config)
+        .with_cfg(shutdown.configure_window(config))
         .launch(app::App);
-
-    // Fallback cleanup if launch() returns normally (shouldn't happen with WindowHides)
-    backend::cleanup_and_exit();
 }
 
 /// Proactively clean up stale mounts from previous sessions.

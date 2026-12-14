@@ -2,7 +2,7 @@
 //!
 //! Constructs the system tray menu based on current vault states.
 
-use muda::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
+use muda::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 
 use crate::backend::mount_manager;
 use crate::state::{ManagedVault, VaultState};
@@ -63,18 +63,14 @@ pub enum TrayEvent {
     Settings,
     /// Vault-specific action
     Vault(VaultAction),
-    /// Quit the application
-    Quit,
 }
 
 impl TrayEvent {
-    /// Parse a menu event into a TrayEvent
-    pub fn from_menu_event(event: &MenuEvent) -> Option<Self> {
-        let id = event.id().0.as_str();
+    /// Parse a tray menu item ID.
+    pub fn from_id(id: &str) -> Option<Self> {
         match id {
             ids::SHOW_HIDE => Some(TrayEvent::ShowHide),
             ids::SETTINGS => Some(TrayEvent::Settings),
-            ids::QUIT => Some(TrayEvent::Quit),
             _ => ids::parse_vault_action(id).map(TrayEvent::Vault),
         }
     }
