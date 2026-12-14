@@ -1009,7 +1009,20 @@ impl VaultFileReaderSync {
         master_key: &MasterKey,
         cipher_combo: CipherCombo,
     ) -> Result<Self, StreamingError> {
-        let path = path.as_ref();
+        Self::open_with_options(
+            path.as_ref(),
+            master_key,
+            cipher_combo,
+            std::fs::OpenOptions::new().read(true),
+        )
+    }
+
+    fn open_with_options(
+        path: &Path,
+        master_key: &MasterKey,
+        cipher_combo: CipherCombo,
+        options: &std::fs::OpenOptions,
+    ) -> Result<Self, StreamingError> {
         let context = StreamingContext::new()
             .with_path(path)
             .with_operation("open");
@@ -1022,7 +1035,8 @@ impl VaultFileReaderSync {
 
         debug!(cipher_combo = ?cipher_combo, "Opening encrypted file for streaming read (sync)");
 
-        let mut file = std::fs::File::open(path)
+        let mut file = options
+            .open(path)
             .map_err(|e| StreamingError::io_with_context(e, context.clone()))?;
 
         // Get file size
